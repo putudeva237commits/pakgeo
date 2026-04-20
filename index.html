@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Simulasi Titik Henti Geografi</title>
+
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.3/dist/leaflet.css"/>
+
+<style>
+body {
+    font-family: Arial;
+    margin: 0;
+    background: #f4f4f4;
+}
+
+header {
+    background: #2c3e50;
+    color: white;
+    padding: 15px;
+    text-align: center;
+}
+
+.container {
+    display: flex;
+}
+
+.sidebar {
+    width: 300px;
+    padding: 15px;
+    background: white;
+}
+
+#map {
+    height: 100vh;
+    width: 100%;
+}
+
+input, button {
+    width: 100%;
+    padding: 8px;
+    margin: 5px 0;
+}
+
+button {
+    background: #27ae60;
+    color: white;
+    border: none;
+    cursor: pointer;
+}
+
+.result {
+    margin-top: 10px;
+    padding: 10px;
+    background: #ecf0f1;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h2>Simulasi Titik Henti (Reilly)</h2>
+</header>
+
+<div class="container">
+
+<div class="sidebar">
+<h3>Input Data</h3>
+
+<label>Kota A</label>
+<input type="text" id="kotaA" placeholder="Contoh: Surabaya">
+
+<label>Penduduk A</label>
+<input type="number" id="popA">
+
+<label>Kota B</label>
+<input type="text" id="kotaB" placeholder="Contoh: Sidoarjo">
+
+<label>Penduduk B</label>
+<input type="number" id="popB">
+
+<button onclick="hitung()">Hitung Titik Henti</button>
+
+<p>Klik peta untuk menentukan lokasi Kota A dan B</p>
+
+<div class="result" id="hasil"></div>
+
+</div>
+
+<div id="map"></div>
+
+</div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.3/dist/leaflet.js"></script>
+
+<script>
+
+// Inisialisasi peta
+var map = L.map('map').setView([-7.25, 112.75], 10);
+
+// Tile map
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap'
+}).addTo(map);
+
+var titikA = null;
+var titikB = null;
+var markerA, markerB, markerHenti, garis;
+
+// Klik peta
+map.on('click', function(e) {
+
+    if (!titikA) {
+        titikA = e.latlng;
+        markerA = L.marker(titikA).addTo(map).bindPopup("Kota A").openPopup();
+    } else if (!titikB) {
+        titikB = e.latlng;
+        markerB = L.marker(titikB).addTo(map).bindPopup("Kota B").openPopup();
+    }
+});
+
+// Fungsi hitung jarak
+function jarak(latlng1, latlng2) {
+    return map.distance(latlng1, latlng2) / 1000; // km
+}
+
+// Hitung titik henti
+function hitung() {
+
+    if (!titikA || !titikB) {
+        alert("Tentukan lokasi kedua kota di peta!");
+        return;
+    }
+
+    var PA = parseFloat(document.getElementById("popA").value);
+    var PB = parseFloat(document.getElementById("popB").value);
+
+    if (!PA || !PB) {
+        alert("Isi jumlah penduduk!");
+        return;
+    }
+
+    var d = jarak(titikA, titikB);
+
+    // Rumus Reilly
+    var dA = d / (1 + Math.sqrt(PB / PA));
+
+    // Koordinat titik henti (interpolasi)
+    var lat = titikA.lat + (titikB.lat - titikA.lat) * (dA / d);
+    var lng = titikA.lng + (titikB.lng - titikA.lng) * (dA / d);
+
+    var titikHenti = L.latLng(lat, lng);
+
+    // Hapus lama
+    if (markerHenti) map.removeLayer(markerHenti);
+    if (garis) map.removeLayer(garis);
+
+    // Tambah titik henti
+    markerHenti = L.marker(titikHenti, {
+        icon: L.icon({
+            iconUrl: "https://cdn-icons-png.flaticon.com/512/684/684908.png",
+            iconSize: [30, 30]
+        })
+    }).addTo(map).bindPopup("Titik Henti").openPopup();
+
+    // Garis
+    garis = L.polyline([titikA, titikB], {color: 'red'}).addTo(map);
+
+    document.getElementById("hasil").innerHTML =
+        "Jarak: " + d.toFixed(2) + " km<br>" +
+        "Titik henti dari Kota A: " + dA.toFixed(2) + " km";
+}
+
+</script>
+
+</body>
+</html>
